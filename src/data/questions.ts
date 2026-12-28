@@ -28,9 +28,17 @@ const docs = (title: string, path: string) => ({
   url: `https://docs.bnbchain.org/${path}/`,
 })
 
-// Figures and standard details supplied in the game brief.
-const allium = { source: 'Allium · BNB Chain RWAs', date: 'Dec 2026' }
-const cas20 = { source: 'CAS20 standard · BNB Dash brief', date: reviewed }
+// Allium's 26 Nov 2026 report covers Nov 2025 through Oct 2026.
+const allium = {
+  source: 'Allium · BNB Chain RWAs',
+  date: 'Data to 31 Oct 2026',
+  url: 'https://www.allium.so/reports/bnb-chain-rwa-ecosystem',
+}
+const cas20 = {
+  source: 'BNB Chain · Introducing CAS20',
+  date: '9 Dec 2026',
+  url: 'https://www.bnbchain.org/en/blog/introducing-cas20-a-token-standard-for-stablecoins-and-rwas',
+}
 const paymentLane = {
   source: 'BNB Chain · BEP-703 draft',
   date: '17 Jul 2026',
@@ -57,7 +65,7 @@ export const questions: Question[] = [
   {
     id: 'rwa-wallets',
     category: 'RWA & Stablecoins',
-    prompt: 'What did Allium count at ~1.1M on BNB Chain in Dec 2026?',
+    prompt: 'What did Allium count at ~1.1M on BNB Chain as of Oct 2026?',
     answers: ['RWA transfers', 'RWA wallets'],
     correct: 1,
     explanation:
@@ -67,7 +75,7 @@ export const questions: Question[] = [
   {
     id: 'rwa-cap',
     category: 'RWA & Stablecoins',
-    prompt: 'What did $6.10B measure for BNB Chain RWAs in Dec 2026?',
+    prompt: 'What did $6.10B measure for BNB Chain RWAs as of Oct 2026?',
     answers: ['Market cap', 'Daily transfers'],
     correct: 0,
     explanation:
@@ -80,7 +88,8 @@ export const questions: Question[] = [
     prompt: 'BNB Chain’s 7.5× RWA growth compared which periods?',
     answers: ['Month to month', 'Year to year'],
     correct: 1,
-    explanation: 'Allium compared BNB Chain’s December 2026 RWA market cap with its value a year earlier.',
+    explanation:
+      'Allium compared BNB Chain’s RWA market cap at the end of October 2026 with its value a year earlier.',
     ...allium,
   },
   {
@@ -208,8 +217,9 @@ export const questions: Question[] = [
     answers: ['Only what’s needed', 'Every account'],
     correct: 0,
     explanation: 'The whitepaper’s principle is to verify what matters and reveal only what is necessary.',
-    source: 'Public Settlement, Private Books · BNB Dash brief',
-    date: reviewed,
+    source: 'BNB Chain · Privacy whitepaper',
+    date: '14 Dec 2026',
+    url: 'https://www.bnbchain.org/en/blog/introducing-bnb-chains-privacy-whitepaper-public-settlement-private-books',
   },
   {
     id: 'privacy-atomiccall',
@@ -311,7 +321,7 @@ export const bonusQuestions: Question[] = [
     answers: ['Real-world asset', 'Retail wallet app'],
     correct: 0,
     explanation: 'An RWA token represents a real-world asset or a claim on one, such as a share in a fund.',
-    ...docs('Privacy at scale', 'developer-kit/privacy-at-scale'),
+    ...allium,
   },
   {
     id: 'stablecoin-peg',

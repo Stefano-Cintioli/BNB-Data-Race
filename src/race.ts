@@ -83,14 +83,14 @@ function decode(value: string) {
   return moves
 }
 
-export interface Challenge {
+type SeededChallenge = {
   seed: number
   filter: Filter
   challenger: string
-  score: number
-  time: number
-  moves?: number[]
 }
+
+export type Challenge = SeededChallenge &
+  ({ moves: number[]; score: number; time: number } | { moves?: undefined })
 
 function cleanName(input: string) {
   const text = input
@@ -114,21 +114,25 @@ export function readChallenge(search: string): Challenge | undefined {
   const time = one('time')
   const category = one('category')
   const filter = filters.find((f) => f === category)
-  const challenge: Challenge = {
+  const challenge: SeededChallenge = {
     seed: Number(seed),
     filter: filter ?? 'All Mix',
     challenger: cleanName(one('challenger')) || 'a friend',
-    score: /^[0-8]$/.test(score) ? Number(score) : 0,
-    time: /^\d{1,3}(?:\.\d{1,2})?$/.test(time) ? Number(time) : 0,
   }
   const moves = decode(one('ghost'))
   // Old links and bad replays still start a normal seeded race. Recompute
   // the claimed result to catch corruption or a changed question bank.
-  if (moves && (filter || !p.has('category')) && /^[0-8]$/.test(score)) {
+  if (
+    moves &&
+    (filter || !p.has('category')) &&
+    /^[0-8]$/.test(score) &&
+    /^\d{1,3}(?:\.\d{1,2})?$/.test(time)
+  ) {
     const check = new Race(challenge.seed, challenge.filter, moves)
     check.tick(90)
-    if (check.score === challenge.score && Number(check.elapsed.toFixed(2)) === challenge.time) {
-      challenge.moves = moves
+    const elapsed = Number(check.elapsed.toFixed(2))
+    if (check.score === Number(score) && elapsed === Number(time)) {
+      return { ...challenge, moves, score: check.score, time: elapsed }
     }
   }
   return challenge

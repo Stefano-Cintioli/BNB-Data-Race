@@ -36,6 +36,22 @@ test('complete BSC snapshot includes all peg groups in USD', async (t) => {
   assert.deepEqual(values, { tvl: 100, dexVolume24h: 50, stablecoins: 27 })
 })
 
+test('duplicate chain IDs require an exact BSC name and never fall back to an alias', async (t) => {
+  const file = await snapshot(t)
+  const chains = [
+    { chainId: 56, name: 'Another Chain', tvl: 1 },
+    { chainId: 56, name: 'BNB Smart Chain', tvl: 2 },
+    { chainId: 56, name: 'BSC', tvl: 100 },
+  ]
+  const request = (url) => (url.endsWith('/v2/chains') ? Response.json(chains) : fixture(url))
+  await updateMetrics(file, request)
+  const saved = await readFile(file, 'utf8')
+  assert.equal(JSON.parse(saved).tvl, 100)
+  chains.pop()
+  assert.match((await updateMetrics(file, request)).error, /invalid BSC TVL/)
+  assert.equal(await readFile(file, 'utf8'), saved)
+})
+
 test('malformed, partial and non-BSC snapshots preserve the last good data', async (t) => {
   const file = await snapshot(t)
   await updateMetrics(file, fixture)

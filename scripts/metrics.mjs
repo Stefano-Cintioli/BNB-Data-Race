@@ -3,10 +3,6 @@ import { rename, unlink, writeFile } from 'node:fs/promises'
 // Optional build-time refresh. The game never has to contact DeFiLlama.
 const snapshot = new URL('../src/data/metrics.json', import.meta.url)
 
-function isBsc(name) {
-  return ['bsc', 'bnb smart chain', 'binance smart chain'].includes(name?.toLowerCase())
-}
-
 function positive(value, metric) {
   if (!Number.isFinite(value) || value <= 0) throw new Error(`Missing or invalid BSC ${metric}`)
   return value
@@ -38,10 +34,11 @@ async function refresh(request) {
 }
 
 function validate([chains, dex, supplies]) {
-  const bsc = chains.find((chain) => chain.chainId === 56 || isBsc(chain.name))
-  if (!isBsc(dex.chain)) throw new Error('Expected BSC-specific DEX volume')
+  // Some DeFiLlama entries share a chain ID. Use the canonical name throughout.
+  const bsc = chains.find((chain) => chain.name === 'BSC')
+  if (dex.chain !== 'BSC') throw new Error('Expected BSC-specific DEX volume')
   // DeFiLlama already converts each peg (USD, EUR, etc.) to USD.
-  const pegs = supplies.find((chain) => isBsc(chain.name))?.totalCirculatingUSD
+  const pegs = supplies.find((chain) => chain.name === 'BSC')?.totalCirculatingUSD
   positive(pegs?.peggedUSD, 'USD-pegged supply')
   const amounts = Object.values(pegs)
   if (amounts.some((amount) => !Number.isFinite(amount) || amount < 0)) {

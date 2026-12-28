@@ -1,9 +1,9 @@
+import { wideArtwork } from './artwork'
 import { makeCar } from './car'
 import { at, bend, outline } from './circuit'
 import { type Race, lap } from './race'
 
-const sky = new Image()
-sky.src = '/grid.webp'
+let sky: HTMLImageElement | HTMLCanvasElement | undefined
 const logo = new Image()
 logo.src = '/mark.svg'
 const cars = (['red', 'purple', 'blue', 'yellow', 'ghost'] as const).map(makeCar)
@@ -12,6 +12,14 @@ const cyan = '#65fff5'
 const gold = '#ffd42e'
 
 export function renderer(canvas: HTMLCanvasElement) {
+  // Only a running race needs the landscape skyline.
+  if (!sky) {
+    const image = new Image()
+    image.onload = () => {
+      sky = wideArtwork(image)
+    }
+    image.src = '/grid.webp'
+  }
   const c = canvas.getContext('2d', { alpha: false })!
   let w = 0,
     h = 0
@@ -105,7 +113,7 @@ export function renderer(canvas: HTMLCanvasElement) {
     const boost = race.speed > 1
     c.imageSmoothingEnabled = true
     rect('#050726', 0, 0, w, h)
-    if (sky.naturalWidth) {
+    if (sky) {
       const width = Math.max(w * 1.22, h * 1.4)
       const left = (w - width) / 2 - turn * w * 0.08
       c.drawImage(sky, 0, 0, 1672, 450, left, 0, width, horizon + 2)
@@ -125,7 +133,7 @@ export function renderer(canvas: HTMLCanvasElement) {
     // Extend the skyline with layers of grandstand lights behind the barriers.
     rect('#151433', 0, horizon, w, h)
     const standsHeight = depth * 0.52
-    if (sky.naturalWidth) {
+    if (sky) {
       c.drawImage(sky, 340, 413, 992, 37, 0, horizon, w, standsHeight)
       rect('#080c298a', 0, horizon, w, standsHeight)
     }

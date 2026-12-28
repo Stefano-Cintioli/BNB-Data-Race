@@ -1,3 +1,4 @@
+import { wideArtwork } from './artwork'
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Download, Share2 } from 'lucide-react'
 import { Logo } from './Logo'
@@ -30,7 +31,7 @@ async function renderCard(race: Race, logo: SVGSVGElement) {
   canvas.width = 1200
   canvas.height = 675
   const ctx = canvas.getContext('2d')!
-  ctx.drawImage(road, 0, -20, 1200, 675)
+  ctx.drawImage(wideArtwork(road), 0, -20, 1200, 675)
   ctx.drawImage(mark, 593, 395, 16, 18)
   for (const x of [148, 1062]) {
     ctx.save()

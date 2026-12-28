@@ -1,5 +1,19 @@
 @import 'tailwindcss';
 
+/* Only ship the character sets used by the game. Other names use system fonts. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk Variable';
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+
 :root {
   --yellow: #f0b90b;
   --display: 'Space Grotesk Variable', sans-serif;
@@ -110,7 +124,10 @@ main.home {
   height: 98%;
   top: -3%;
   left: 0;
-  background: url(/grid.webp) center / 100% 100%;
+}
+.grid-scene picture img {
+  width: 100%;
+  height: 100%;
 }
 .grid-scene::after {
   content: '';
@@ -118,7 +135,7 @@ main.home {
   inset: 0;
   background: linear-gradient(#03051f70, transparent 26%, transparent 75%, #020210 100%);
 }
-.grid-scene img {
+.grid-scene > img {
   position: absolute;
   translate: -50% -50%;
   z-index: 1;
@@ -249,6 +266,8 @@ main.home {
   color: var(--yellow);
 }
 footer {
+  text-wrap: balance;
+  padding-inline: 10px;
   color: #989aa9;
   text-align: center;
   font-size: clamp(11px, 1.5dvh, 14px);
@@ -308,28 +327,22 @@ footer {
     margin-top: 2.8dvh;
   }
 }
+.grid-scene:has([data-layout='tall']) .billboard {
+  top: 50.3%;
+  width: 5.4%;
+}
+.grid-scene:has([data-layout='tall']) .badge {
+  top: 62.5%;
+  width: 2.2%;
+  left: 50%;
+}
+
 @media (max-aspect-ratio: 1/1) {
   .grid-scene {
-    background-image: url(/portrait.webp);
     width: 100%;
     height: 124%;
     top: -15%;
     left: 0;
-  }
-  .billboard {
-    top: 50.3%;
-    width: 5.4%;
-  }
-  .badge {
-    top: 62.5%;
-    width: 2.2%;
-    left: 50%;
-  }
-  .left-sign {
-    left: 12.2%;
-  }
-  .right-sign {
-    left: 88.3%;
   }
   .intro {
     top: 16%;

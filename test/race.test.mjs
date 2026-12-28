@@ -162,11 +162,16 @@ test('malformed replays gracefully retain the seeded challenge', () => {
     assert.equal(challenge.seed, 12345)
     assert.equal(challenge.filter, 'RWA & Stablecoins')
     assert.equal(challenge.moves, undefined)
+    assert.equal(challenge.score, undefined)
+    assert.equal(challenge.time, undefined)
   }
   url.searchParams.set('ghost', good)
   assert.equal(readChallenge(url.search + '&ghost=' + good).moves, undefined)
   url.searchParams.set('time', '1.00')
-  assert.equal(readChallenge(url.search).moves, undefined)
+  const seeded = { seed: 12345, filter: 'RWA & Stablecoins', challenger: 'Sam' }
+  assert.deepEqual(readChallenge(url.search), seeded)
+  url.searchParams.delete('ghost')
+  assert.deepEqual(readChallenge(url.search), seeded)
 })
 
 test('challenge query accepts only bounded decimal values and safe display names', () => {
@@ -178,8 +183,6 @@ test('challenge query accepts only bounded decimal values and safe display names
     {
       seed: 2,
       filter: 'All Mix',
-      score: 0,
-      time: 0,
       challenger: 'Zoë',
     },
   )

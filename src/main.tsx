@@ -23,8 +23,6 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import '@fontsource-variable/inter'
-import '@fontsource-variable/space-grotesk'
 import '@fontsource/orbitron/latin-900.css'
 import './style.css'
 import { ScoreCard } from './ScoreCard'
@@ -43,12 +41,26 @@ import { setAudio } from './sound'
 import { Game } from './Game'
 import snapshot from './data/metrics.json'
 
-const note = <footer>Community-built educational game. Not financial advice.</footer>
+const note = <footer>Unofficial community project. Educational only. Not financial advice.</footer>
+
+// The first page load happens before the service worker takes control.
+// Tell it which image was actually displayed, so offline support stays light.
+function cacheArtwork(event: React.SyntheticEvent<HTMLImageElement>) {
+  const image = event.currentTarget
+  image.dataset.layout = image.naturalWidth > image.naturalHeight ? 'wide' : 'tall'
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  const path = new URL(image.currentSrc).pathname
+  void navigator.serviceWorker.ready.then(({ active }) => active?.postMessage({ artwork: path }))
+}
 
 function Grid() {
   return (
     <div className="backdrop" aria-hidden="true">
       <div className="grid-scene">
+        <picture>
+          <source media="(orientation: portrait)" srcSet="/portrait.webp" />
+          <img alt="" src="/grid.webp" fetchPriority="high" onLoad={cacheArtwork} />
+        </picture>
         <img alt="" className="billboard left-sign" src="/mark.svg" />
         <img alt="" className="billboard right-sign" src="/mark.svg" />
         <img alt="" className="badge" src="/mark.svg" />
@@ -142,13 +154,19 @@ function Home({ filter, start, choose, challenge }: PanelProps) {
         <Logo />
         {challenge ? (
           <p className="challenge">
-            {challenge.moves && <span className="ghost-label">Ghost race · </span>}Beat{' '}
-            <bdi>{challenge.challenger}</bdi>’s run
-            {challenge.time > 0 && (
-              <strong>
-                {' '}
-                · {challenge.score}/8 in {challenge.time}s
-              </strong>
+            {challenge.moves ? (
+              <>
+                <span className="ghost-label">Ghost race · </span>Beat <bdi>{challenge.challenger}</bdi>’s
+                run
+                <strong>
+                  {' '}
+                  · {challenge.score}/8 in {challenge.time}s
+                </strong>
+              </>
+            ) : (
+              <>
+                Challenge from <bdi>{challenge.challenger}</bdi>
+              </>
             )}
           </p>
         ) : (
@@ -157,7 +175,7 @@ function Home({ filter, start, choose, challenge }: PanelProps) {
         <div className="facts">
           <span>
             <Timer />
-            60 SEC
+            ~60 SEC
           </span>
           <i />
           <span>
@@ -273,7 +291,7 @@ function Results({ race, filter, start, choose, challenge }: PanelProps & { race
           <Trophy size={18} /> Shanghai Circuit
         </div>
         <h1>Race complete</h1>
-        {challenge && challenge.time > 0 && (
+        {challenge?.moves && (
           <p>
             {Number(time) < challenge.time
               ? 'You beat'
@@ -491,5 +509,8 @@ createRoot(document.getElementById('root')!).render(<App />)
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   // Storage may be disabled in private browsing. The app still runs online.
-  void navigator.serviceWorker.register('/sw.js').catch(() => {})
+  window.addEventListener('load', () => {
+    // Let the initial render finish its font requests before caching the shell.
+    void document.fonts.ready.then(() => navigator.serviceWorker.register('/sw.js')).catch(() => {})
+  })
 }
