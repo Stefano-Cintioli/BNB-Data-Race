@@ -1,0 +1,61 @@
+.score-card {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px 20px;
+  align-items: center;
+  border-top: 1px solid #353951;
+  margin-top: 24px;
+  padding-top: 22px;
+}
+.score-card img {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid #404258;
+  -webkit-touch-callout: default;
+}
+.score-actions {
+  display: grid;
+  gap: 10px;
+}
+.score-actions .secondary {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 10px;
+  gap: 7px;
+}
+.score-actions svg {
+  color: var(--yellow);
+  flex: none;
+}
+.score-card p {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: #c0c4db;
+}
+@media (pointer: fine) {
+  .score-card p span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .score-card {
+    grid-template-columns: 1fr;
+    margin-top: 18px;
+    padding-top: 18px;
+  }
+  .score-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .score-actions .secondary {
+    font-size: clamp(12px, 3.4vw, 14px);
+    padding: 8px 5px;
+  }
+  .score-actions button:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 360px) {
+  .score-actions svg {
+    display: none;
+  }
+}
