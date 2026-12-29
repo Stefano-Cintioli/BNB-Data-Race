@@ -79,6 +79,7 @@ test('challenge links preserve the race and safely encode the display name', () 
     challenger: 'Zoë & Max',
     moves: race.moves,
     score: 6,
+    points: race.points,
     time: Number(race.elapsed.toFixed(2)),
   })
   assert.deepEqual(draw(challenge.seed, challenge.filter), race.gates)
@@ -121,7 +122,7 @@ test('all gate combinations including last-moment changes produce valid replays'
   for (let mask = 0; mask < 256; mask++) {
     const race = new Race(mask, 'All Mix')
     for (let i = 0; i < 8; i++) {
-      race.tick(5.099)
+      race.tick(race.readingTime - 0.001)
       race.lane = (mask >> i) & 1
       race.tick(0.001)
       race.lane = 1 - race.lane
@@ -134,6 +135,8 @@ test('all gate combinations including last-moment changes produce valid replays'
     const ghost = new Race(mask, challenge.filter, challenge.moves)
     ghost.tick(90)
     assert.deepEqual(ghost.choices, race.choices)
+    assert.equal(ghost.points, race.points)
+    assert.ok(Math.abs(ghost.elapsed - race.elapsed) < 1e-8)
     assert.ok(url.href.length < 105)
   }
 })
@@ -151,6 +154,7 @@ test('heavy steering is bounded while keeping every gate decision', () => {
   const replay = new Race(race.seed, race.filter, moves)
   replay.tick(90)
   assert.deepEqual(replay.choices, race.choices)
+  assert.equal(replay.points, race.points)
 })
 
 test('malformed replays gracefully retain the seeded challenge', () => {

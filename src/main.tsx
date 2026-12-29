@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  CalendarDays,
+  PencilLine,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -29,6 +31,9 @@ import { ScoreCard } from './ScoreCard'
 import { Logo } from './Logo'
 import {
   Race,
+  dailyRace,
+  penalty,
+  nearWindow,
   readChallenge,
   challengeUrl,
   freshSeed,
@@ -38,6 +43,9 @@ import {
   type Challenge,
 } from './race'
 import { setAudio } from './sound'
+import { recordBest, firstDrive } from './records'
+import { playerLabel } from './custom'
+import { CreateChallenge } from './CreateChallenge'
 import { Game } from './Game'
 import snapshot from './data/metrics.json'
 
@@ -98,7 +106,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-function Instructions() {
+function Instructions({ legacy }: { legacy?: boolean }) {
   return (
     <div className="instructions">
       <p>
@@ -111,15 +119,23 @@ function Instructions() {
       <p>
         <Flame />
         <span>
-          <b>Build a streak</b>Correct answers boost your speed. Chain them for a bigger boost, up to 2×. A
-          miss slows you down and resets your streak.
+          <b>Build a streak</b>Earn 100 points and a speed boost. Chain correct answers for up to 2× points
+          and a bigger boost. A miss resets the streak and costs {penalty.toFixed(2)}s.
+        </span>
+      </p>
+      <p>
+        <Timer />
+        <span>
+          <b>Risk a near miss</b>From gate three, switch from the wrong lane to the correct one in the final{' '}
+          {nearWindow}s for 50 extra points{!legacy && ' and a speed kick'}. Watch for the blue timer.
         </span>
       </p>
       <p>
         <Flag />
         <span>
-          <b>Finish first</b>Beat three rivals over eight gates on the Shanghai circuit. Pause anytime with
-          the pause button or Esc.
+          <b>Finish first</b>Beat three rivals over eight gates.
+          {legacy ? ' This replay uses the original pace.' : ' The final three come faster.'} Pause with the
+          pause button or Esc. Daily Race resets at 00:00 UTC (21:00 in Argentina).
         </span>
       </p>
     </div>
@@ -142,7 +158,8 @@ function CategoryButton({ filter, open }: { filter: Filter; open: () => void }) 
 
 interface PanelProps {
   filter: Filter
-  start: () => void
+  start: (mode?: 'daily' | 'solo') => void
+  create: () => void
   choose: () => void
   challenge?: Challenge
 }
@@ -160,7 +177,7 @@ function Home({ filter, start, choose, challenge }: PanelProps) {
                 run
                 <strong>
                   {' '}
-                  · {challenge.score}/8 in {challenge.time}s
+                  · {challenge.points} pts · {challenge.score}/8 in {challenge.time}s
                 </strong>
               </>
             ) : (
@@ -170,8 +187,10 @@ function Home({ filter, start, choose, challenge }: PanelProps) {
             )}
           </p>
         ) : (
-          <p>Test your BNB Chain knowledge at full speed.</p>
+          <p>Steer into the correct answer. Beat the pack.</p>
         )}
+        {challenge?.custom && <div className="player-label">{playerLabel}</div>}
+        {challenge?.daily && <div className="player-label">Daily race · {challenge.daily} UTC</div>}
         <div className="facts">
           <span>
             <Timer />
@@ -188,9 +207,13 @@ function Home({ filter, start, choose, challenge }: PanelProps) {
         </div>
       </div>
       <div className="launch">
+        <button className="primary" onClick={() => start()}>
+          Start <ChevronsRight strokeWidth={3.5} />
+        </button>
         <CategoryButton filter={filter} open={choose} />
-        <button className="primary" onClick={start}>
-          Start Race <ChevronsRight strokeWidth={3.5} />
+        <button className="secondary daily" onClick={() => start('daily')}>
+          <CalendarDays size={21} />
+          Daily Race
         </button>
       </div>
       {note}
@@ -198,10 +221,8 @@ function Home({ filter, start, choose, challenge }: PanelProps) {
   )
 }
 
-function Share({ race }: { race: Race }) {
-  const [name, setName] = useState('')
+function Share({ link, name, setName }: { link: string; name?: string; setName?: (name: string) => void }) {
   const [state, setState] = useState<'ready' | 'copied' | 'manual'>('ready')
-  const link = challengeUrl(location.href, race, name)
   async function copy() {
     try {
       await navigator.clipboard.writeText(link)
@@ -212,22 +233,28 @@ function Share({ race }: { race: Race }) {
   }
   return (
     <div className="share">
-      <p>
-        A friend can race your ghost on the same eight questions. Your name and replay are public in the
-        link.
-      </p>
-      <label>
-        Display name (optional)
-        <input
-          placeholder="Your name"
-          maxLength={22}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            setState('ready')
-          }}
-        />
-      </label>
+      {setName ? (
+        <>
+          <p>
+            A friend can race your ghost on the same eight questions. Your name and replay are public in the
+            link.
+          </p>
+          <label>
+            Display name (optional)
+            <input
+              placeholder="Your name"
+              maxLength={22}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setState('ready')
+              }}
+            />
+          </label>
+        </>
+      ) : (
+        <p>Your questions come first. BNB Dash fills the remaining gates with questions from All Mix.</p>
+      )}
       <button className="primary w-full" onClick={copy}>
         {state === 'copied' ? (
           <>
@@ -248,6 +275,29 @@ function Share({ race }: { race: Race }) {
         </label>
       )}
     </div>
+  )
+}
+
+function Create() {
+  const [link, setLink] = useState('')
+  if (link)
+    return (
+      <>
+        <Share link={link} />
+        <a href={link} className="secondary mt-4">
+          <Play size={18} />
+          Play this challenge
+        </a>
+      </>
+    )
+  return (
+    <CreateChallenge
+      onCreate={(custom) => {
+        const url = new URL(location.pathname, location.origin)
+        url.search = new URLSearchParams({ seed: String(freshSeed()), custom }).toString()
+        setLink(url.href)
+      }}
+    />
   )
 }
 
@@ -276,37 +326,63 @@ function Metrics() {
   )
 }
 
-function Results({ race, filter, start, choose, challenge }: PanelProps & { race: Race }) {
+function ghostResult(time: number, points: number, challenge: Challenge & { moves: number[] }) {
+  if (time < challenge.time) return 'You beat'
+  if (time > challenge.time) return 'You finished behind'
+  if (points > challenge.points) return 'You won on points against'
+  if (points < challenge.points) return 'You lost on points to'
+  return 'You tied'
+}
+
+function Results({
+  race,
+  filter,
+  start,
+  choose,
+  challenge,
+  record,
+  create,
+}: PanelProps & { race: Race; record: ReturnType<typeof recordBest> }) {
   const [sharing, setSharing] = useState(false)
+  const [name, setName] = useState('')
+  const link = challengeUrl(location.href, race, name)
   const time = race.elapsed.toFixed(2)
   const place = placeNames[race.position]
+  const grid = race.gates.map((q, i) => (q.correct === race.choices[i] ? '🟨' : '⬛')).join('')
   const post = new URLSearchParams({
-    text: `I finished ${place} in BNB Dash with ${race.score}/8 correct in ${time}s. Try the same questions.`,
-    url: challengeUrl(location.href, race, ''),
+    text: [
+      `BNB Dash${race.daily ? ' · Daily ' + race.daily : ''} · ${race.points} pts · ${place} · ${time}s`,
+      `${grid} ${race.score}/8`,
+      ...(race.custom ? [playerLabel] : []),
+      'Race my ghost',
+    ].join('\n'),
+    url: link,
   })
   return (
     <main className="results">
       <div className="summary">
         <div className="eyebrow">
-          <Trophy size={18} /> Shanghai Circuit
+          <Trophy size={18} /> {race.daily ? 'Daily · ' + race.daily : 'Shanghai Circuit'} · {place} place
         </div>
-        <h1>Race complete</h1>
+        <h1>
+          {race.points.toLocaleString('en-US')} <span>pts</span>
+        </h1>
+        <p className={record.improved ? 'record new' : 'record'}>
+          {record.improved ? 'New personal best' : 'Personal best'} · {record.best.points} pts in{' '}
+          {record.best.time.toFixed(2)}s
+        </p>
         {challenge?.moves && (
           <p>
-            {Number(time) < challenge.time
-              ? 'You beat'
-              : Number(time) === challenge.time
-                ? 'You tied'
-                : 'You finished behind'}{' '}
-            <bdi>{challenge.challenger}</bdi> ({challenge.time}s)
+            {ghostResult(Number(time), race.points, challenge)} <bdi>{challenge.challenger}</bdi> (
+            {challenge.points} pts · {challenge.time}s)
           </p>
         )}
         <div className="stats">
           {[
-            [place, 'Finish'],
             [time + 's', 'Time'],
             [race.score + '/8', 'Accuracy'],
             [race.best, 'Best streak'],
+            [race.nearMisses, 'Near misses'],
           ].map(([n, label]) => (
             <div key={label}>
               <b>{n}</b>
@@ -315,11 +391,18 @@ function Results({ race, filter, start, choose, challenge }: PanelProps & { race
           ))}
         </div>
         <div className="result-actions">
-          <CategoryButton filter={filter} open={choose} />
-          <button className="primary" onClick={start}>
+          <button className="primary" onClick={() => start()}>
             <RotateCcw size={18} />
             Race Again
           </button>
+          {race.daily || challenge ? (
+            <button className="secondary" onClick={() => start('solo')}>
+              <Flag size={18} />
+              New solo race
+            </button>
+          ) : (
+            <CategoryButton filter={filter} open={choose} />
+          )}
           <button className="secondary" onClick={() => setSharing(true)}>
             <Users size={18} />
             Challenge a Friend
@@ -333,7 +416,7 @@ function Results({ race, filter, start, choose, challenge }: PanelProps & { race
             Share on X
           </a>
         </div>
-        <ScoreCard race={race} />
+        <ScoreCard race={race} url={link} />
       </div>
       <section className="learn">
         <h2>What You Learned</h2>
@@ -348,6 +431,7 @@ function Results({ race, filter, start, choose, challenge }: PanelProps & { race
                   <X className="miss" aria-label="Incorrect" />
                 )}
                 <span>
+                  {q.category === 'Player question' && <span className="player-label">{q.source}</span>}
                   {i + 1}. {q.prompt}
                 </span>
                 <ChevronDown size={18} />
@@ -355,17 +439,21 @@ function Results({ race, filter, start, choose, challenge }: PanelProps & { race
               <div>
                 <strong>{q.answers[q.correct]}</strong>
                 {!right && <span className="your-answer">You chose {q.answers[race.choices[i]]}</span>}
-                <p>{q.explanation}</p>
-                <small>
-                  {q.url ? (
-                    <a href={q.url} target="_blank" rel="noopener noreferrer">
-                      {q.source}
-                    </a>
-                  ) : (
-                    q.source
-                  )}{' '}
-                  · {q.date}
-                </small>
+                {q.category !== 'Player question' && (
+                  <>
+                    <p>{q.explanation}</p>
+                    <small>
+                      {q.url ? (
+                        <a href={q.url} target="_blank" rel="noopener noreferrer">
+                          {q.source}
+                        </a>
+                      ) : (
+                        q.source
+                      )}{' '}
+                      · {q.date}
+                    </small>
+                  </>
+                )}
               </div>
             </details>
           )
@@ -375,7 +463,17 @@ function Results({ race, filter, start, choose, challenge }: PanelProps & { race
       {note}
       {sharing && (
         <Modal title="Challenge a Friend" onClose={() => setSharing(false)}>
-          <Share race={race} />
+          <Share link={link} name={name} setName={setName} />
+          <button
+            className="secondary w-full mt-4"
+            onClick={() => {
+              setSharing(false)
+              create()
+            }}
+          >
+            <PencilLine size={18} />
+            Create a challenge
+          </button>
         </Modal>
       )}
     </main>
@@ -386,9 +484,13 @@ function App() {
   const [challenge, setChallenge] = useState(() => readChallenge(location.search))
   const [filter, setFilter] = useState<Filter>(challenge?.filter ?? 'All Mix')
   const [race, setRace] = useState<Race>()
+  const [record, setRecord] = useState<ReturnType<typeof recordBest>>()
+  const [tutorial, setTutorial] = useState(false)
   const [screen, show] = useState<'home' | 'race' | 'results'>('home')
-  const [modal, setModal] = useState<'help' | 'category' | 'pause'>()
-  const [muted, mute] = useState(false)
+  const [modal, setModal] = useState<'help' | 'category' | 'pause' | 'create'>()
+  const [muted, mute] = useState(
+    () => navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches,
+  )
   function clearChallenge() {
     setChallenge(undefined)
     if (location.search) history.replaceState(null, '', location.pathname)
@@ -398,26 +500,35 @@ function App() {
     clearChallenge()
     show('home')
   }
-  function start() {
+  function start(mode?: 'daily' | 'solo') {
     setAudio(!muted)
-    if (screen === 'results') clearChallenge()
-    const run = screen === 'home' ? challenge : undefined
-    const next = new Race(run?.seed ?? freshSeed(), filter)
-    if (run?.moves) next.ghost = new Race(next.seed, filter, run.moves)
+    setTutorial(firstDrive())
+    if (mode) clearChallenge()
+    const replay = mode ? undefined : challenge
+    const repeatDay = !mode && screen === 'results' && race?.daily ? race : undefined
+    const course = mode === 'daily' ? dailyRace() : (replay ?? repeatDay)
+    const next = new Race(course?.seed ?? freshSeed(), course?.filter ?? filter, undefined, course)
+    if (replay?.moves) next.ghost = new Race(next.seed, next.filter, replay.moves, replay)
     setRace(next)
     show('race')
     window.scrollTo(0, 0)
   }
   const pause = () => setModal('pause')
   const close = () => setModal(undefined)
-  const props = { filter, start, choose: () => setModal('category'), challenge }
+  const props: PanelProps = {
+    filter,
+    start,
+    create: () => setModal('create'),
+    choose: () => setModal('category'),
+    challenge,
+  }
   return (
     <>
       <header className={screen}>
         {screen !== 'race' && <img src="/bnb-chain.svg" alt="BNB Chain" />}
         <div className="flex gap-2.5 items-center">
           {screen === 'home' && (
-            <button className="help" onClick={() => setModal('help')}>
+            <button className="help" aria-label="How to play" onClick={() => setModal('help')}>
               <CircleHelp />
               How to play
             </button>
@@ -455,12 +566,26 @@ function App() {
       </header>
       {screen === 'home' && <Home {...props} />}
       {screen === 'race' && race && (
-        <Game race={race} paused={modal === 'pause'} onPause={pause} finish={() => show('results')} />
+        <Game
+          race={race}
+          tutorial={tutorial}
+          paused={modal === 'pause'}
+          onPause={pause}
+          finish={() => {
+            setRecord(recordBest(race))
+            show('results')
+          }}
+        />
       )}
-      {screen === 'results' && race && <Results {...props} race={race} />}
+      {screen === 'results' && race && record && <Results {...props} race={race} record={record} />}
+      {modal === 'create' && (
+        <Modal title="Create a challenge" onClose={close}>
+          <Create />
+        </Modal>
+      )}
       {modal === 'help' && (
         <Modal title="How to play" onClose={close}>
-          <Instructions />
+          <Instructions legacy={challenge?.legacy} />
           <button className="primary w-full" onClick={close}>
             Got it <Check />
           </button>
@@ -474,7 +599,7 @@ function App() {
                 className={`choice ${filter === f ? 'selected' : ''}`}
                 key={f}
                 onClick={() => {
-                  if (screen === 'home' && filter !== f) clearChallenge()
+                  if (screen === 'home') clearChallenge()
                   setFilter(f)
                   close()
                 }}
@@ -483,6 +608,10 @@ function App() {
                 {filter === f && <Check size={19} />}
               </button>
             ))}
+            <button className="secondary mt-2" onClick={props.create}>
+              <PencilLine size={18} />
+              Create a challenge
+            </button>
           </div>
         </Modal>
       )}
