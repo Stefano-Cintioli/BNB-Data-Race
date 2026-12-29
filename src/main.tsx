@@ -106,7 +106,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-function Instructions() {
+function Instructions({ legacy }: { legacy?: boolean }) {
   return (
     <div className="instructions">
       <p>
@@ -127,14 +127,15 @@ function Instructions() {
         <Timer />
         <span>
           <b>Risk a near miss</b>From gate three, switch from the wrong lane to the correct one in the final{' '}
-          {nearWindow}s for 50 extra points. Watch for the blue timer.
+          {nearWindow}s for 50 extra points{!legacy && ' and a speed kick'}. Watch for the blue timer.
         </span>
       </p>
       <p>
         <Flag />
         <span>
-          <b>Finish first</b>Beat three rivals over eight gates on the Shanghai circuit. Pause anytime with
-          the pause button or Esc. Daily Race has the same questions for everyone until midnight UTC.
+          <b>Finish first</b>Beat three rivals over eight gates.
+          {legacy ? ' This replay uses the original pace.' : ' The final three come faster.'} Pause with the
+          pause button or Esc. Daily Race resets at 00:00 UTC (21:00 in Argentina).
         </span>
       </p>
     </div>
@@ -349,7 +350,12 @@ function Results({
   const place = placeNames[race.position]
   const grid = race.gates.map((q, i) => (q.correct === race.choices[i] ? '🟨' : '⬛')).join('')
   const post = new URLSearchParams({
-    text: `BNB Dash${race.daily ? ' · Daily ' + race.daily : ''} · ${race.points} pts · ${place} · ${time}s\n${grid} ${race.score}/8\nRace my ghost`,
+    text: [
+      `BNB Dash${race.daily ? ' · Daily ' + race.daily : ''} · ${race.points} pts · ${place} · ${time}s`,
+      `${grid} ${race.score}/8`,
+      ...(race.custom ? [playerLabel] : []),
+      'Race my ghost',
+    ].join('\n'),
     url: link,
   })
   return (
@@ -579,7 +585,7 @@ function App() {
       )}
       {modal === 'help' && (
         <Modal title="How to play" onClose={close}>
-          <Instructions />
+          <Instructions legacy={challenge?.legacy} />
           <button className="primary w-full" onClick={close}>
             Got it <Check />
           </button>

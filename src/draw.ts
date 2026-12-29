@@ -29,6 +29,7 @@ export function renderer(canvas: HTMLCanvasElement) {
   let pixelBudget = 1_440_000
   let sampleTime = 0
   let frames = 0
+  let rearLane: number | undefined
   function resize() {
     w = canvas.clientWidth
     h = canvas.clientHeight
@@ -88,12 +89,43 @@ export function renderer(canvas: HTMLCanvasElement) {
     c.fillRect(-radius, -radius, radius * 2, radius * 2)
     c.restore()
   }
-  function car(id: number, x: number, y: number, width: number, boost: boolean, clock: number, steer = 0) {
+  // Draw two ribbons behind the exhausts. Their ends lag the lane change,
+  // while the hot cores follow the tail of the car.
+  function trail(x: number, y: number, size: number, drift: number, streak: number) {
+    const power = Math.min(1, streak / 8)
+    const length = h * (0.027 + 0.12 * power)
+    const spread = size * (0.032 + 0.045 * power)
+    const bend = -drift * size * (0.3 + power * 0.35)
+    c.save()
+    c.translate(x, y)
+    const fire = c.createLinearGradient(0, 0, 0, length)
+    fire.addColorStop(0, '#fffbdc')
+    fire.addColorStop(0.32, '#ffe139')
+    fire.addColorStop(0.72, '#ff8d0dbb')
+    fire.addColorStop(1, '#ff670000')
+    c.fillStyle = fire
+    for (const side of [-1, 1]) {
+      const start = side * size * (29 / 128)
+      const end = start + bend + side * length * 0.1
+      const mid = start + bend * 0.15
+      for (const width of [1.75, 0.85, 0.32]) {
+        const radius = spread * width
+        c.globalAlpha = Math.min(1, (0.28 + 0.25 * power) / (width * width))
+        c.beginPath()
+        c.moveTo(start - radius, -size * 0.025)
+        c.quadraticCurveTo(mid - radius, length * 0.44, end, length)
+        c.quadraticCurveTo(mid + radius, length * 0.44, start + radius, -size * 0.025)
+        c.fill()
+      }
+    }
+    c.restore()
+  }
+  function car(id: number, x: number, y: number, width: number, boost: boolean, clock: number, drift = 0) {
     c.save()
     c.translate(x, y)
     c.scale(width / 128, width / 128)
     // Lead with the nose, then straighten as the car settles into its lane.
-    if (steer) c.transform(1, 0.038 * steer, -0.16 * steer, 1, 0, 0)
+    if (drift) c.transform(1, 0.09 * drift, -0.24 * drift, 1, 0, 0)
     rect('#050413ce', -66, -6, 132, 10)
     glow(boost ? '#ffff4da0' : '#ff321040', 0, 0, 85, 0.27)
     c.imageSmoothingEnabled = false
@@ -203,7 +235,7 @@ export function renderer(canvas: HTMLCanvasElement) {
     const motion = !reduced.matches
     const turn = bend(race.distance / lap)
     const travel = motion ? race.travel : race.distance * 0.6
-    const boost = race.speed > 1
+    const boost = race.answered && race.speed > 1
     const kick = Math.max(0, 1 - race.impactAge / 0.21)
     const steer = motion ? race.lane - race.steering : 0
     const velocity = motion ? race.velocity : 0
@@ -410,9 +442,15 @@ export function renderer(canvas: HTMLCanvasElement) {
         c.restore()
       }
     }
-    const x = w / 2 + (race.steering - 0.5) * edge
+    // A slower visual rear axle carries the tilt past the initial steering
+    // impulse. This never changes gate selection or the recorded replay.
+    if (rearLane === undefined || !motion) rearLane = race.steering
+    rearLane += (race.steering - rearLane) * (1 - Math.exp(-dt * 10))
+    const drift = Math.max(-1, Math.min(1, (race.steering - rearLane) * 2.15))
+    const x = w / 2 + (race.steering - 0.5) * edge - drift * size * 0.0625
     const bob = motion ? Math.sin(race.elapsed * 48) * pace : 0
-    car(3, x, y(1) + bob, size, boost, race.elapsed, steer)
+    if (motion && race.streak > 0) trail(x, y(1) + bob, size, drift, race.streak)
+    car(3, x, y(1) + bob, size, boost, race.elapsed, drift)
     if (race.answered) {
       if (motion && boost) sparks(x, y(1), size, race.impactAge, race.nearMiss)
       if (race.nearMiss) glow('#aeff7366', x, y(1), size * 0.8, 0.24)

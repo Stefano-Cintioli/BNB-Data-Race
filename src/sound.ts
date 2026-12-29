@@ -21,7 +21,7 @@ export function setAudio(on: boolean) {
 }
 
 export function cue(
-  kind: 'boost' | 'miss' | 'tick' | 'window' | 'go' | 'steer' | 'near' | 'finish',
+  kind: 'boost' | 'miss' | 'tick' | 'window' | 'go' | 'steer' | 'near' | 'final' | 'finish',
   streak = 0,
 ) {
   if (kind === 'miss' || kind === 'boost' || kind === 'near') {
@@ -62,6 +62,9 @@ export function cue(
     case 'miss':
       sweep(150, 45, 0.38, 0.7, 'sawtooth')
       return sweep(96, 42, 0.42, 1)
+    case 'final':
+      sweep(170, 710, 0.54, 0.95, 'triangle')
+      return sweep(940, 490, 0.42, 0.62)
     case 'finish':
       sweep(140, 920, 0.55, 1, 'triangle')
       return sweep(560, 1640, 0.65, 0.65)

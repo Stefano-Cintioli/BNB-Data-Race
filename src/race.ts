@@ -7,6 +7,8 @@ export const filters: Filter[] = ['All Mix', ...categories]
 export const gateCount = 8
 export const approach = 5.1
 export const nearWindow = 0.6
+export const finalLapStart = 5 // Gates 6 to 8, zero-based
+const nearKick = 0.32
 const slowdown = 0.68
 export const segment = 7.5
 export const penalty = (segment - approach) * (1 / slowdown - 1)
@@ -60,7 +62,7 @@ export function dailyRace(now = new Date()) {
   return { daily, seed: Number(daily.replaceAll('-', '')), filter: 'All Mix' as const }
 }
 
-export type Course = { daily?: string; custom?: string }
+export type Course = { daily?: string; custom?: string; legacy?: true }
 type PlayerGate = CustomQuestion & {
   id: string
   category: 'Player question'
@@ -75,13 +77,24 @@ function validDay(day: string, seed: number) {
   )
 }
 
-// Version 1 stores each lane change as two URL-safe digits. Distance units
-// keep gate crossings exact and let the same simulation reproduce all boosts.
+// Two URL-safe digits per switch. Version 1 keeps the original timing for
+// both drivers in old challenges. Version 2 adds the sprint and speed kick.
 const digits = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 const units = 50
 const maxMoves = 64
 
-function encode(moves: number[]) {
+function approachPace(index: number, legacy?: true) {
+  if (legacy || index < finalLapStart) return 1
+  // Two additional replay samples per gate in the last 0.6 seconds.
+  // These steps keep both edges of the bonus window exactly representable.
+  return 1 + ((index - finalLapStart + 1) * 2) / (units * nearWindow)
+}
+
+function windowSample(index: number, legacy?: true) {
+  return Math.round((approach - nearWindow * approachPace(index, legacy)) * units)
+}
+
+function encode(moves: number[], legacy?: true) {
   // Pair cancellations preserve the lane at both the bonus window and
   // the crossing, even for drivers who switch hundreds of times.
   if (moves.length > maxMoves) {
@@ -90,7 +103,7 @@ function encode(moves: number[]) {
       const sector = Math.floor(n / (segment * units))
       const sample = n % (segment * units)
       if (sample >= approach * units) return 2 * (sector + 1)
-      return 2 * sector + Number(sector >= 2 && sample >= (approach - nearWindow) * units)
+      return 2 * sector + Number(sector >= 2 && sample >= windowSample(sector, legacy))
     }
     for (const n of moves) {
       if (reduced.length && group(reduced[reduced.length - 1]) === group(n)) reduced.pop()
@@ -98,11 +111,11 @@ function encode(moves: number[]) {
     }
     moves = reduced
   }
-  return '1' + moves.map((n) => digits[n >> 6] + digits[n & 63]).join('')
+  return (legacy ? '1' : '2') + moves.map((n) => digits[n >> 6] + digits[n & 63]).join('')
 }
 
 function decode(value: string) {
-  if (value.length > 1 + 2 * maxMoves || !/^1(?:[A-Za-z0-9_-]{2})*$/.test(value)) return
+  if (value.length > 1 + 2 * maxMoves || !/^[12](?:[A-Za-z0-9_-]{2})*$/.test(value)) return
   const moves: number[] = []
   for (let i = 1; i < value.length; i += 2) {
     const n = digits.indexOf(value[i]) * 64 + digits.indexOf(value[i + 1])
@@ -155,7 +168,8 @@ export function readChallenge(search: string): Challenge | undefined {
   } else if (!p.has('category') && validDay(one('daily'), challenge.seed)) {
     challenge.daily = one('daily')
   }
-  const moves = decode(one('ghost'))
+  const ghost = one('ghost')
+  const moves = decode(ghost)
   // Old links and bad replays still start a normal seeded race. Recompute
   // the claimed result to catch corruption or a changed question bank.
   if (
@@ -164,11 +178,12 @@ export function readChallenge(search: string): Challenge | undefined {
     /^[0-8]$/.test(score) &&
     /^\d{1,3}(?:\.\d{1,2})?$/.test(time)
   ) {
-    const check = new Race(challenge.seed, challenge.filter, moves, challenge)
+    const course = ghost.startsWith('1') ? { ...challenge, legacy: true as const } : challenge
+    const check = new Race(course.seed, course.filter, moves, course)
     check.tick(90)
     const elapsed = Number(check.elapsed.toFixed(2))
     if (check.score === Number(score) && elapsed === Number(time)) {
-      return { ...challenge, moves, score: check.score, time: elapsed, points: check.points }
+      return { ...course, moves, score: check.score, time: elapsed, points: check.points }
     }
   }
   return challenge
@@ -185,7 +200,7 @@ export function challengeUrl(base: string, race: Race, name: string) {
   if (challenger) query.set('challenger', challenger)
   query.set('score', String(race.score))
   query.set('time', race.elapsed.toFixed(2))
-  if (race.done) query.set('ghost', encode(race.moves))
+  if (race.done) query.set('ghost', encode(race.moves, race.legacy))
   url.search = query.toString()
   return url.href
 }
@@ -196,6 +211,7 @@ export class Race {
   gates: (Question | PlayerGate)[]
   daily?: string
   custom?: string
+  readonly legacy?: true
   points = 0
   lastPoints = 0
   nearMiss = false
@@ -227,11 +243,32 @@ export class Race {
   best = 0
   score = 0
   choices: Lane[] = []
-  speed = 1
+  private splits = [{ distance: 0, elapsed: 0, speed: 1 }]
+  get speed() {
+    return this.splits[this.splits.length - 1].speed
+  }
+  private changeSpeed(speed: number) {
+    this.splits.push({ distance: this.distance, elapsed: this.elapsed, speed })
+  }
+
+  // Compare both drivers at the trailing car's position. A distance divided
+  // by current speed would jump on boosts and lose the gap at the finish.
+  private timeAt(distance: number) {
+    let i = this.splits.length - 1
+    while (i > 0 && this.splits[i].distance > distance) i--
+    const split = this.splits[i]
+    return split.elapsed + (distance - split.distance) / split.speed
+  }
+  get ghostGap() {
+    if (!this.ghost) return
+    const marker = Math.min(this.distance, this.ghost.distance)
+    return this.ghost.timeAt(marker) - this.timeAt(marker)
+  }
   rivalTimes: number[]
 
   constructor(seed: number, filter: Filter, playback?: number[], course: Course = {}) {
     this.playback = playback
+    this.legacy = course.legacy
     this.seed = seed
     this.filter = filter
     this.gates = draw(seed, filter)
@@ -271,6 +308,9 @@ export class Race {
 
   get index() {
     return Math.min(gateCount - 1, Math.floor(this.distance / segment))
+  }
+  get readingTime() {
+    return approach / approachPace(this.index, this.legacy)
   }
   get progress() {
     return (this.distance - this.index * segment) / approach
@@ -312,7 +352,9 @@ export class Race {
       const crossing = !this.answered
       const boundary = this.index * segment + (crossing ? approach : segment)
       const windowStart =
-        this.index >= 2 && crossing && this.windowLane === undefined ? boundary - nearWindow : Infinity
+        this.index >= 2 && crossing && this.windowLane === undefined
+          ? this.index * segment + windowSample(this.index, this.legacy) / units
+          : Infinity
       const target = Math.min(move, boundary, windowStart)
       const dt = (target - this.distance) / this.speed
       const step = Math.min(dt, seconds)
@@ -336,9 +378,12 @@ export class Race {
         this.nearMisses += Number(this.nearMiss)
         this.lastPoints = right ? Math.round(100 * this.multiplier) + (this.nearMiss ? 50 : 0) : 0
         this.points += this.lastPoints
-        this.speed = right ? 1 + 0.42 * this.multiplier : slowdown
+        // The kick lasts only for this gate's exit. It moves the car ahead
+        // of rivals without taking any time away from the next question.
+        const kick = this.nearMiss && !this.legacy ? nearKick : 0
+        this.changeSpeed(right ? 1 + 0.42 * this.multiplier + kick : slowdown)
       } else {
-        this.speed = 1
+        this.changeSpeed(approachPace(this.index, this.legacy))
         this.windowLane = undefined
       }
     }

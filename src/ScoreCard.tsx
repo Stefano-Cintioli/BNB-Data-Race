@@ -3,6 +3,7 @@ import { Copy, Download, Share2 } from 'lucide-react'
 import { encode } from 'uqr'
 import { wideArtwork } from './artwork'
 import { outline } from './circuit'
+import { playerLabel } from './custom'
 import { Logo } from './Logo'
 import { type Race, placeNames, challengeUrl } from './race'
 import './score-card.css'
@@ -53,12 +54,18 @@ function drawChallenge(ctx: CanvasRenderingContext2D, url: string, race: Race) {
   ctx.fillStyle = '#ffcc18'
   ctx.fillText(race.custom ? 'QUESTIONS IN QR CODE' : 'SEED LINK', 955, 595)
   ctx.fillStyle = '#f7f8ff'
+  if (race.custom) {
+    ctx.fillText(playerLabel, 955, 625, 448)
+    ctx.fillStyle = '#c0c4db'
+    ctx.fillText(host + pathname, 955, 655, 440)
+    return
+  }
   const courseLink = race.daily
     ? '&daily=' + race.daily
     : race.filter !== 'All Mix'
       ? '&category=' + encodeURIComponent(race.filter)
       : ''
-  const display = race.custom ? host + pathname : `${host}${pathname}?seed=${race.seed}`
+  const display = `${host}${pathname}?seed=${race.seed}`
   ctx.fillText(display, 955, courseLink ? 626 : 640, 440)
   if (courseLink) ctx.fillText(courseLink, 955, 655, 440)
 }
@@ -197,7 +204,7 @@ export function ScoreCard({
             width="1200"
             height="675"
             src={card.preview}
-            alt={`BNB Dash · Shanghai Circuit${race.daily ? ' · ' + race.daily : ''}, ${race.points} points, ${placeNames[race.position]} place, ${race.score}/${race.gates.length} correct in ${race.elapsed.toFixed(2)}s, best streak ${race.best}. Scan the QR code for the full challenge.`}
+            alt={`BNB Dash · Shanghai Circuit${race.daily ? ' · ' + race.daily : ''}, ${race.points} points, ${placeNames[race.position]} place, ${race.score}/${race.gates.length} correct in ${race.elapsed.toFixed(2)}s, best streak ${race.best}. ${race.custom ? playerLabel + '. ' : ''}Scan the QR code for the full challenge.`}
           />
           <div className="score-actions">
             <a className="secondary" href={card.preview} download={card.file.name}>

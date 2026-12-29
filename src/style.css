@@ -378,12 +378,8 @@ footer {
   }
   .icon,
   .help {
-    height: 39px;
     font-size: 12px;
     border-radius: 9px;
-  }
-  .icon {
-    width: 39px;
   }
   .help {
     gap: 6px;
@@ -455,10 +451,6 @@ footer {
   .help,
   .icon {
     font-size: 12px;
-    height: 36px;
-  }
-  .icon {
-    width: 36px;
   }
   .help {
     padding: 0 9px;
@@ -800,7 +792,7 @@ small a {
   header.home .help {
     font-size: 0;
     gap: 0;
-    width: 36px;
+    width: 44px;
   }
   header.home {
     background: none;

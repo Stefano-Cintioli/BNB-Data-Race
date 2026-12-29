@@ -7,6 +7,29 @@ const maxPayload = 1200
 // Five rows with at most 100 UTF-16 units each, plus JSON syntax.
 const maxBytes = 2048
 
+// A "dot" alone can describe a marker or the token DOT. Look for a domain
+// ending or an explicit path instead, allowing spoken and spaced-out letters.
+const suffixes = (
+  'com org net io co me ai app dev info biz xyz gg cc uk us eu ru de fr br cn jp ca ' +
+  'site online tech cloud link click top vip pro live shop club finance money trade eth bnb crypto'
+)
+  .split(' ')
+  .map((suffix) => suffix.split('').join(' *'))
+  .join('|')
+const spokenDomain = new RegExp(
+  String.raw`[\p{L}\p{N}] d *o *t (?:${suffixes}|[a-z]{2,} (?:dot|slash))(?![\p{L}\p{N}])`,
+  'iu',
+)
+
+function hasSpokenLink(text: string) {
+  const words = text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replaceAll('0', 'o')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+  return spokenDomain.test(words)
+}
+
 function plain(value: string, limit: number, field: string) {
   if (typeof value !== 'string' || !value.trim() || value.length > limit) {
     throw new Error(`${field} needs 1 to ${limit} characters.`)
@@ -21,7 +44,8 @@ function plain(value: string, limit: number, field: string) {
     !/^[\p{L}\p{N}\p{M} ?!¿¡؟،'’“”,.()%&$+\-]+$/u.test(checked) ||
     !/[\p{L}\p{N}]/u.test(checked) ||
     /\p{M}{3}|(?:^| )\p{M}/u.test(checked) ||
-    /\.(?!$)/u.test(checked.replace(/(\d)\.(?=\d)/, '$1'))
+    /\.(?!$)/u.test(checked.replace(/(\d)\.(?=\d)/, '$1')) ||
+    hasSpokenLink(checked)
   ) {
     throw new Error(`${field} must be plain text without links or handles.`)
   }

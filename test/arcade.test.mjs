@@ -17,7 +17,7 @@ import { firstDrive, recordBest } from '../src/records.ts'
 function gate(race, outcome) {
   const lane = race.gates[race.index].correct
   race.lane = outcome === 'correct' ? lane : 1 - lane
-  race.tick(approach - nearWindow)
+  race.tick(race.readingTime - nearWindow)
   if (outcome === 'late') race.lane = lane
   race.tick(nearWindow)
   assert.equal(race.impactAge, 0)
@@ -45,7 +45,7 @@ test('daily course changes at midnight UTC, independently of local time or selec
   }
 })
 
-test('a lane change feels immediate, the road accelerates and boosts keep reading time constant', () => {
+test('steering responds immediately and gates 6 to 8 accelerate with a full bonus window', () => {
   const race = new Race(2, 'All Mix')
   race.lane = 1
   race.tick(1 / 60)
@@ -63,14 +63,20 @@ test('a lane change feels immediate, the road accelerates and boosts keep readin
   for (let i = 1; i < 8; i++) {
     const time = race.elapsed
     race.lane = race.gates[i].correct
-    race.tick(approach)
+    const duration = [5.1, 5.1, 5.1, 5.1, 5.1, 4.78125, 4.5, 4.25][i]
+    assert.ok(Math.abs(race.readingTime - duration) < 1e-8)
+    race.tick(duration - nearWindow - 0.001)
+    assert.equal(race.closeWindow, false)
+    race.tick(0.001)
+    assert.equal(race.closeWindow, i >= 2)
+    race.tick(nearWindow)
     assert.equal(race.choices.length, i + 1)
-    assert.ok(Math.abs(race.elapsed - time - approach) < 1e-8)
+    assert.ok(Math.abs(race.elapsed - time - duration) < 1e-8)
     race.tick((segment - approach) / race.speed)
   }
   assert.equal(race.points, 1300)
   assert.equal(race.multiplier, 2)
-  assert.ok(race.elapsed > 52 && race.elapsed < 53)
+  assert.ok(race.elapsed > 50 && race.elapsed < 51)
 })
 
 test('near misses start at gate three and can only score once per gate', () => {
@@ -163,4 +169,63 @@ test('personal best compares points then time, with separate daily and solo reco
   } finally {
     delete globalThis.localStorage
   }
+})
+
+test('a near miss boosts only the exit and can decide a podium place', () => {
+  const safe = new Race(42, 'All Mix')
+  const late = new Race(42, 'All Mix')
+  for (let i = 0; i < 8; i++) {
+    const hit = i >= 2 && i < 6
+    gate(safe, hit ? 'correct' : 'miss')
+    gate(late, hit ? 'late' : 'miss')
+    assert.equal(late.speed, safe.speed)
+    if (hit) assert.ok(late.elapsed < safe.elapsed)
+  }
+  assert.equal(late.score, safe.score)
+  assert.equal(late.points - safe.points, 200)
+  assert.equal(safe.position, 2)
+  assert.equal(late.position, 1)
+  const url = new URL(challengeUrl('https://example.org/', late, 'Alex'))
+  assert.ok(url.searchParams.get('ghost').startsWith('2'))
+  const ghost = readChallenge(url.search)
+  assert.equal(ghost.time, Number(late.elapsed.toFixed(2)))
+  assert.equal(ghost.points, late.points)
+})
+
+test('older links keep their timing on both sides, including a rematch', () => {
+  const old = '?seed=7234&challenger=Alex&score=8&time=52.31&ghost=1AADmJdPURlVLXcbCg5mwpBsn'
+  const c = readChallenge(old)
+  assert.ok(c.legacy)
+  const replay = new Race(c.seed, c.filter, c.moves, c)
+  replay.tick(90)
+  const driver = new Race(c.seed, c.filter, undefined, c)
+  for (let i = 0; i < 8; i++) gate(driver, 'late')
+  assert.equal(driver.elapsed.toFixed(2), '52.31')
+  assert.equal(driver.points, 1600)
+  assert.ok(Math.abs(driver.elapsed - replay.elapsed) < 1e-8)
+  const rematch = readChallenge(new URL(challengeUrl('https://example.org/', driver, '')).search)
+  assert.ok(rematch.legacy)
+  assert.equal(rematch.time, c.time)
+  assert.equal(readChallenge(old.replace('52.31', '51.01')).legacy, undefined)
+})
+
+test('ghost gap measures time at the same marker across speed changes and both finish lines', () => {
+  const player = new Race(87, 'All Mix')
+  const ghost = new Race(87, 'All Mix')
+  assert.equal(player.ghostGap, undefined)
+  player.ghost = ghost
+  assert.equal(player.ghostGap, 0)
+  player.lane = player.gates[0].correct
+  ghost.lane = 1 - player.lane
+  player.tick(approach + 1)
+  assert.ok(Math.abs(player.ghostGap - (1 - 0.68 / 1.42)) < 1e-8)
+  player.tick(1)
+  assert.ok(Math.abs(player.ghostGap - 2 * (1 - 0.68 / 1.42)) < 1e-8)
+  player.tick(90)
+  assert.ok(player.ghostGap > 0)
+  assert.ok(Math.abs(player.ghostGap - (ghost.elapsed - player.elapsed)) < 1e-8)
+  player.ghost = undefined
+  ghost.ghost = player
+  assert.ok(ghost.ghostGap < 0)
+  assert.ok(Math.abs(ghost.ghostGap - (player.elapsed - ghost.elapsed)) < 1e-8)
 })

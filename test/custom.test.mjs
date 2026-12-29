@@ -67,6 +67,17 @@ test('plain text rules apply to every field and cover unsafe Unicode', () => {
     'https://bnb.io',
     'BNB.io',
     'join me.io',
+    'evil dot com',
+    'x dot com slash',
+    'X  DoT   COM',
+    'x (dot) org',
+    'evil(dot)net',
+    'evil-d0t-c0m',
+    'x d o t c o m',
+    'ｘ ｄｏｔ ｃｏｍ',
+    'bad dot co dot uk',
+    'bad dot xyz',
+    'x dot any slash',
     'bnb。org',
     '例子．测试',
     '127.0.0.1',
@@ -92,6 +103,15 @@ test('plain text rules apply to every field and cover unsafe Unicode', () => {
       assert.equal(unpackCustom(encode(Buffer.from(JSON.stringify([item])))), undefined)
     }
   }
+})
+
+test('ordinary references to dots and the token DOT stay playable', () => {
+  const rows = [
+    { prompt: 'Which dot is on the map?', answers: ['Red dot', 'Blue dot'], correct: 0 },
+    { prompt: 'What is DOT in Web3?', answers: ['A token', 'A marker'], correct: 0 },
+    { prompt: 'Which dot comes first?', answers: ['A dot in red', 'A dot in blue'], correct: 1 },
+  ]
+  assert.deepEqual(unpackCustom(packCustom(rows)), rows)
 })
 
 test('decoder rejects truncation, overlong payloads and noncanonical data', () => {

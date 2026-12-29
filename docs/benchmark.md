@@ -21,7 +21,7 @@ I compared seven games using public source code and in-game guides. These are ob
 3. **Pay for precision.** Reward a clean chain with a stronger boost. Let a driver risk a late switch just before a gate closes for extra points. A miss costs time and breaks the chain. The next gate gets its full reading window.
 4. **Give tomorrow and the next minute different hooks.** Save a personal best, let friends race a ghost, and use one UTC seed per day. Put the score, Shanghai outline and a way to replay on the PNG without giving away the answers.
 
-## Before and after
+## Before and after the first arcade update
 
 I compared local production builds of merged main (`3f2bbc0`) and this branch in the same headless Chromium environment. I used a local static server with the Vercel security headers. The hosted site returned HTTP 403 from this workspace.
 
@@ -50,7 +50,9 @@ The individual samples varied with machine load. Each trial ran main followed by
 
 ## How the bonus feels
 
-At gate four, the driver waits in the right lane until the timer turns blue. Moving left before the gate closes earns 160 points for a fourth consecutive hit plus 50 for the late switch. Staying on the correct side throughout earns the full 160 and the same speed boost.
+At gate four, the driver waits in the right lane until the timer turns blue. Moving left before the gate closes earns 160 points for a fourth consecutive hit plus 50 for the late switch. Staying on the correct side throughout earns 160 and the regular speed boost.
+
+The follow-up tuning adds a short kick to the late switch. In a [seed 42 race](../test/arcade.test.mjs), hitting gates three through six with late switches moves the driver from third to second with the same four correct answers. The final three reading windows now shrink to 4.78, 4.50 and 4.25 seconds. Ghost links from the first update preserve the original timing for both cars.
 
 <p>
   <img src="late-switch.png" width="280" alt="The timer turns blue at the fourth gate with the car in the right lane">

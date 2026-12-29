@@ -6,11 +6,11 @@ A static React, TypeScript, Vite, Tailwind and Canvas racer. One Shanghai lap, e
 
 ## Race and share
 
-Choose **Start** for a new solo lap or **Daily Race** for the same All Mix course as everyone else that UTC day. Tap either half of the track, swipe, or press Left/Right or A/D. A three-second steering tip appears on the first drive. Mobile audio starts muted. Use the speaker to enable it. Press Esc or use the pause button for a break.
+Choose **Start** for a new solo lap or **Daily Race** for the same All Mix course as everyone else that day. It resets at 00:00 UTC (21:00 in Argentina). Tap either half of the track, swipe, or press Left/Right or A/D. A three-second steering tip appears on the first drive. Mobile audio starts muted. Use the speaker to enable it. Press Esc or use the pause button for a break.
 
-Correct answers award 100 points and a boost. Consecutive hits raise the multiplier to 2×. From gate three, switch from the wrong lane to the correct one in the blue final 0.6 seconds for a 50-point near miss. A wrong answer breaks the streak and costs 1.13 seconds against neutral pace. Every question has 5.1 seconds of reading time. See the [seven-game benchmark and performance comparison](docs/benchmark.md).
+Correct answers award 100 points and a boost. Consecutive hits raise the multiplier to 2×. From gate three, switch from the wrong lane to the correct one in the blue final 0.6 seconds for a 50-point near miss and an extra speed kick on the way out. A wrong answer breaks the streak and costs 1.13 seconds against neutral pace. The first five gates give you 5.1 seconds each. The final lap cue signals three quicker windows of about 4.78, 4.50 and 4.25 seconds. See the [seven-game benchmark and performance comparison](docs/benchmark.md).
 
-**Race Again** draws a fresh solo course or retries the same daily or friend challenge. Personal bests use points, then time, and stay in local storage by category or UTC date. Blocked storage falls back to memory for the tab. **Challenge a Friend** copies the seed, category, result and steering replay. The cyan ghost races independently of the three AI cars. Finish time decides the ghost race, with points breaking ties. Missing or invalid replays keep the seed and hide the claimed result.
+**Race Again** draws a fresh solo course or retries the same daily or friend challenge. Personal bests use points, then time, and stay in local storage by category or UTC date. Blocked storage falls back to memory for the tab. **Challenge a Friend** copies the seed, category, result and steering replay. The cyan ghost races independently of the three AI cars. The gap compares both cars at the same spot on track. Earlier ghost links keep the original pacing and boosts for both drivers. Finish time decides the ghost race, with points breaking ties. Missing or invalid replays keep the seed and hide the claimed result.
 
 The ghost stores two URL-safe characters per steering change, sampled by track distance. Above 64 changes, it keeps the decisive switches for each gate and bonus window. Results are recomputed locally. These are editable public links, so use a nickname. **Share on X** opens a prefilled post. The 1200×675 PNG includes a QR code with the full link. Copy or download the image and attach it to the post. Supported phones can also share the image directly.
 
@@ -18,7 +18,7 @@ The ghost stores two URL-safe characters per steering change, sampled by track d
 
 Open **All Mix** on the grid or **Challenge a Friend** in results, then **Create a challenge**. Enter up to five questions with two choices each and mark the correct answers. These questions come first and carry a player attribution. All Mix fills the remaining gates. The link contains the questions and answers, so keep them public.
 
-The editor and link reader share [validation rules](src/custom.ts). The limits are 64 characters per prompt and 18 per answer, counted in UTF-16 units. Plain text only, without URLs, handles or markup. Compressed questions have a 1,200-character URL budget and a 2,048-byte decoded limit. Invalid data falls back to the built-in questions. No server stores challenges.
+The editor and link reader share [validation rules](src/custom.ts). The limits are 64 characters per prompt and 18 per answer, counted in UTF-16 units. Plain text only, without URLs, spelled-out web addresses, handles or markup. Compressed questions have a 1,200-character URL budget and a 2,048-byte decoded limit. Invalid data falls back to the built-in questions. No server stores challenges.
 
 ## Edit the questions
 

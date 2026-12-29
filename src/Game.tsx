@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Flame, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Flame, Flag, Ghost, X } from 'lucide-react'
 import { renderer } from './draw'
-import { type Race, type Lane, placeNames, gateCount, penalty, nearWindow, approach } from './race'
+import { type Race, type Lane, placeNames, gateCount, penalty, nearWindow, finalLapStart } from './race'
 import { cue } from './sound'
 import './game.css'
 
@@ -15,6 +15,7 @@ interface Props {
 
 export function Game({ race, tutorial, paused, onPause, finish }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const pass = useRef({ at: -Infinity, places: 0 })
   const count = useRef(tutorial ? 3 : 0)
   const pointer = useRef<number | null>(null)
   const [, refresh] = useState(0)
@@ -34,6 +35,7 @@ export function Game({ race, tutorial, paused, onPause, finish }: Props) {
     let last = performance.now()
     let frame = 0
     let lastHud = -100
+    let position = race.position
     function update(now: number) {
       const dt = Math.max(0, (now - last) / 1000)
       last = now
@@ -51,7 +53,16 @@ export function Game({ race, tutorial, paused, onPause, finish }: Props) {
         const windowOpen = race.closeWindow
         const index = race.index
         race.tick(dt)
-        if (race.index !== index) lastHud = -100
+        const nextPosition = race.position
+        if (nextPosition < position) {
+          pass.current = { at: race.elapsed, places: position - nextPosition }
+          lastHud = -100
+        }
+        position = nextPosition
+        if (race.index !== index) {
+          if (race.index === finalLapStart) cue('final')
+          lastHud = -100
+        }
         if (race.choices.length > before) {
           cue(race.nearMiss ? 'near' : race.streak > 0 ? 'boost' : 'miss', race.streak)
           lastHud = -100
@@ -109,6 +120,9 @@ export function Game({ race, tutorial, paused, onPause, finish }: Props) {
   const q = race.gates[race.index]
   const hit = race.streak > 0
   const custom = q.category === 'Player question'
+  const gap = race.ghostGap
+  const finalCue = race.index === finalLapStart && race.progress * race.readingTime < 1.6
+  const overtaking = race.elapsed - pass.current.at < 1.05
   return (
     <main
       className="play"
@@ -151,6 +165,29 @@ export function Game({ race, tutorial, paused, onPause, finish }: Props) {
           <b>{race.elapsed.toFixed(1)}s</b>
         </div>
       </div>
+      {gap !== undefined && (
+        <div className="ghost-gap">
+          <Ghost size={15} />
+          <b>
+            {Math.abs(gap) < 0.05
+              ? 'Even with'
+              : `${Math.abs(gap).toFixed(1)}s ${gap > 0 ? 'ahead of' : 'behind'}`}
+          </b>{' '}
+          ghost
+        </div>
+      )}
+      <div className="track-alerts" role="status">
+        {finalCue && (
+          <strong className="final-lap">
+            <Flag size={16} fill="currentColor" /> Final lap
+          </strong>
+        )}
+        {overtaking && (
+          <strong className="pass" key={pass.current.at}>
+            +{pass.current.places} {pass.current.places === 1 ? 'place' : 'places'}
+          </strong>
+        )}
+      </div>
       {count.current > 0 ? (
         <div className="countdown">
           <p className="eyebrow">Steer to the correct answer</p>
@@ -166,7 +203,7 @@ export function Game({ race, tutorial, paused, onPause, finish }: Props) {
             <div className={`timer ${race.closeWindow ? 'close' : ''}`}>
               <div style={{ transform: `scaleX(${Math.max(0, 1 - race.progress)})` }} />
               {race.index >= 2 && !race.answered && (
-                <i style={{ width: (nearWindow / approach) * 100 + '%' }} />
+                <i style={{ width: (nearWindow / race.readingTime) * 100 + '%' }} />
               )}
             </div>
             {race.index >= 2 && !race.answered && (
@@ -188,7 +225,11 @@ export function Game({ race, tutorial, paused, onPause, finish }: Props) {
                   </>
                 )}
               </b>
-              <span>{race.nearMiss ? '+50 bonus included' : `Answer · ${q.answers[q.correct]}`}</span>
+              <span>
+                {race.nearMiss && !race.legacy
+                  ? '+50 bonus and extra speed'
+                  : `Answer · ${q.answers[q.correct]}`}
+              </span>
             </div>
           ) : (
             <div className="answers">
