@@ -79,6 +79,7 @@ test('challenge links preserve the race and safely encode the display name', () 
     challenger: 'Zoë & Max',
     moves: race.moves,
     score: 6,
+    points: race.points,
     time: Number(race.elapsed.toFixed(2)),
   })
   assert.deepEqual(draw(challenge.seed, challenge.filter), race.gates)
@@ -151,6 +152,7 @@ test('heavy steering is bounded while keeping every gate decision', () => {
   const replay = new Race(race.seed, race.filter, moves)
   replay.tick(90)
   assert.deepEqual(replay.choices, race.choices)
+  assert.equal(replay.points, race.points)
 })
 
 test('malformed replays gracefully retain the seeded challenge', () => {
